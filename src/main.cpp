@@ -1,5 +1,6 @@
 #include <iostream>
 #include <string>
+#include <unordered_set>
 
 int main() {
   while(true){
@@ -12,6 +13,11 @@ int main() {
 
     std::string input;
     std::getline(std::cin,input);
+
+    std::unordered_set<std::string> commands = {"echo","type","exit"}
+
+
+
     if (input.starts_with("exit")){//Exit Command
       return 0;
     }
