@@ -1,11 +1,14 @@
 #include <iostream>
 #include <string>
 #include <unordered_set>
+#include <bits/stdc++.h>
+#include <regex>
+#include <unistd.h>
 
 int main() {
 
   std::unordered_set<std::string> commands = {"echo","type","exit"};
-  
+
   while(true){
     // Flush after every std::cout / std:cerr
     std::cout << std::unitbuf;
@@ -25,11 +28,66 @@ int main() {
     else if (input.starts_with("echo")){//Echo Command
       std::cout << input.substr(5) << std::endl;
     }
-    else if (input.starts_with("type")){
-      if  (commands.contains(input.substr(5))){
+    else if (input.starts_with("type")){//Type Command
+
+      if  (commands.contains(input.substr(5))){//Builtin Shell command
         std::cout << input.substr(5) << " is a shell builtin" << std::endl;
+
       }else{
-        std::cout << input.substr(5) << ": not found" << std::endl;
+        //Get PATH's
+        std::string PATH;
+        if (const char* p = std::getenv("PATH")){
+          PATH = p;
+        }else{
+          PATH.clear();
+        }
+
+        #ifdef _WIN32
+          std::regex del(";");
+        #else
+          std::regex del(":");
+        #endif
+
+        std::sregex_token_iterator it(PATH.begin(),PATH.end(), del, -1);
+        std::sregex_token_iterator end;
+        const std::string name = input.substr(5);
+        bool found = false;
+
+        for (; it != end && !found; ++it){
+          const std::string dir = it->str();
+          if (dir.empty()) continue;
+
+          std::filesystem::path cand = std::filesystem::path(dir) / name;
+
+          #ifdef _WIN32//Windows system
+
+          const std::vector<std::string> exts = { ".exe", ".bat", ".cmd", ".com"};
+          if (std::filesystem::exists(cand) && cand.has_extension()){
+            std::cout << name << " is " << cand.string() << std::endl;
+            found = true;
+            break;
+          }
+          for (const auto &e : exts){
+            std::filesystem::path cand2 = cand;
+            cand2 += e;
+            if (std::filesystem::exists(cand2)) {
+              std::cout << name << "is " << cand2.string() << std::endl;
+              found = true;
+              break;
+            }
+          }
+          #else//POSIX system
+            if (std::filesystem::is_regular_file(cand) &&
+          access(cand.string().c_str(), X_OK) == 0){
+            std::cout << name << " is " << cand.string() << std::endl;
+            found = true;
+            break;
+          }
+          #endif
+          if (!found){//Command not found in path
+            std::cout << name << ": not found" << std::endl;
+          }
+        }
       }
     }
     else{//Command not Found
