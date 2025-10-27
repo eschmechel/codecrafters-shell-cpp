@@ -19,7 +19,7 @@ int main() {
       std::cout << input.substr(5) << std::endl;
     }
     else if (input.starts_with("type")){
-      if  (input.substr(5) == "exit" || input.substr(5) == "echo"){
+      if  (input.substr(5) == "exit" || input.substr(5) == "echo" || input.substr(5) == "type"){
         std::cout << input.substr(5) << " is a shell builtin" << std::endl;
       }else{
         std::cout << input.substr(5) << ": command not found" << std::endl;
