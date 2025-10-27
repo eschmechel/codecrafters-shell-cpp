@@ -22,7 +22,7 @@ int main() {
       if  (input.substr(5) == "exit" || input.substr(5) == "echo" || input.substr(5) == "type"){
         std::cout << input.substr(5) << " is a shell builtin" << std::endl;
       }else{
-        std::cout << input.substr(5) << ": command not found" << std::endl;
+        std::cout << input.substr(5) << ": not found" << std::endl;
       }
     }
     else{//Command not Found
