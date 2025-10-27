@@ -3,6 +3,9 @@
 #include <unordered_set>
 
 int main() {
+
+  std::unordered_set<std::string> commands = {"echo","type","exit"};
+  
   while(true){
     // Flush after every std::cout / std:cerr
     std::cout << std::unitbuf;
@@ -14,8 +17,6 @@ int main() {
     std::string input;
     std::getline(std::cin,input);
 
-    std::unordered_set<std::string> commands = {"echo","type","exit"}
-
 
 
     if (input.starts_with("exit")){//Exit Command
@@ -25,7 +26,7 @@ int main() {
       std::cout << input.substr(5) << std::endl;
     }
     else if (input.starts_with("type")){
-      if  (input.substr(5) == "exit" || input.substr(5) == "echo" || input.substr(5) == "type"){
+      if  (commands.contains(input.substr(5))){
         std::cout << input.substr(5) << " is a shell builtin" << std::endl;
       }else{
         std::cout << input.substr(5) << ": not found" << std::endl;
