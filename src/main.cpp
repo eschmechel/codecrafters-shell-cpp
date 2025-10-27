@@ -84,9 +84,9 @@ int main() {
             break;
           }
           #endif
-          if (!found){//Command not found in path
+        }
+        if (!found){//Command not found in path
             std::cout << name << ": not found" << std::endl;
-          }
         }
       }
     }
