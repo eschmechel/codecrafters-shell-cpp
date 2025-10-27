@@ -13,7 +13,7 @@ int main() {
   std::string input;
   std::getline(std::cin,input);
   if (input.starts_with("exit")){
-    return (input.back());
+    return 0;
   }
   std::cout << input << ": command not found" << std::endl;
   }
