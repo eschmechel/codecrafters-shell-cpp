@@ -6,11 +6,9 @@
 #include <unistd.h>
 #include <cstdio>
 
-bool search(std::string PATH, std::string file);
-
 int main() {
 
-  std::unordered_set<std::string> commands = {"echo","type","exit"};
+  std::unordered_set<std::string> commands = {"echo","type","exit", "pwd"};
 
   while(true){
     // Flush after every std::cout / std:cerr
@@ -94,6 +92,14 @@ int main() {
       }
     }
     
+    else if (input == "pwd"){
+
+
+        char cwd[FILENAME_MAX];
+        getcwd(cwd, sizeof(cwd));
+        std::cout << cwd << std::endl;
+
+    }
     else{//Not builtin Command
       
       //Get PATH's
