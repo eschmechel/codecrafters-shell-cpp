@@ -68,12 +68,12 @@ int main() {
       std::sregex_token_iterator it(PATH.begin(),PATH.end(), del, -1);
       std::sregex_token_iterator end;
 
-      // Get command name
+      // Get command name - preserve spaces in quoted names
       size_t spacePos = input.find_first_of(' ');
       std::string cmdPart = (spacePos != std::string::npos) 
                             ? input.substr(0, spacePos) 
                             : input;
-      const std::string name = handleQuotes(cmdPart, false);
+      const std::string name = handleQuotes(cmdPart, false, false); // Don't collapse spaces
       
       bool found = false;
 
@@ -110,8 +110,8 @@ int main() {
         
         if (found){//command is executable
 
-          // Process the entire command line, removing quotes
-          const std::string cmd = handleQuotes(input, false);
+          // Process the entire command line, removing quotes but preserving spaces
+          const std::string cmd = handleQuotes(input, false, false);
 
           #ifdef _WIN32 //Windows execute
           FILE *pipe = _popen(cmd.c_str(), "r");
