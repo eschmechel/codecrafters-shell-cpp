@@ -92,14 +92,25 @@ int main() {
       }
     }
     
-    else if (input == "pwd"){
-
+    else if (input == "pwd"){//Print Working Directory Command
 
         char cwd[FILENAME_MAX];
         getcwd(cwd, sizeof(cwd));
-        std::cout << cwd << std::endl;
+        std::cout << std::string(cwd) << std::endl;
 
     }
+
+    else if (input.starts_with("cd")){//Change Directory Command
+      std::string newPath = input.substr(3);
+      
+      //Validate Path
+      if (std::filesystem::exists(std::filesystem::path(newPath))){
+        chdir(newPath.c_str());
+      }else {//Invalid Path
+        std::cout << "cd: " << newPath << ": No such file or directory" << std::endl;
+      }
+    }
+
     else{//Not builtin Command
       
       //Get PATH's
