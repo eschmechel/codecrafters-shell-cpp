@@ -107,7 +107,7 @@ int main() {
         chdir(std::getenv("HOME"));
       }
       //Validate Path
-      if (std::filesystem::exists(std::filesystem::path(newPath))){
+      else if (std::filesystem::exists(std::filesystem::path(newPath))){
         chdir(newPath.c_str());
       }else {//Invalid Path
         std::cout << "cd: " << newPath << ": No such file or directory" << std::endl;
