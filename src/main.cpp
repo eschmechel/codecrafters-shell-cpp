@@ -39,7 +39,7 @@ int main() {
         char ch = buffer[i];
 
         //Handle Escape
-        if (ch == '\\' && i + 1 < buffer.size() && !inSingleQuote && !inDoubleQuote){
+        if (ch == '\\' && i + 1 < buffer.size() && !inSingleQuote && inDoubleQuote){
           output.push_back(buffer[++i]);
           collapsing = false;
           continue;
