@@ -52,8 +52,6 @@ int main() {
           continue; // Skip the quote character itself
         }
         if (ch == '\"'){
-          if (i != 0 && buffer[i-1] == '\"')
-            output.push_back(' ');
           inDoubleQuote = !inDoubleQuote;
           collapsing = false;
           continue;
