@@ -108,8 +108,9 @@ int main() {
         
         if (found){//command is executable
 
+          const std::string cmd = handleQuotes(input,false);
+
           #ifdef _WIN32 //Windows execute
-          const std::string cmd = input;
           FILE *pipe = _popen(cmd.c_str(), "r");
           if (!pipe){
             std::perror("_popen");
@@ -123,7 +124,6 @@ int main() {
           
 
           #else //POSIX execute
-          const std::string cmd = input;
           FILE *pipe = popen(cmd.c_str(), "r");
           if (!pipe){
             std::perror("popen");
