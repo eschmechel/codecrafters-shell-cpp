@@ -131,12 +131,21 @@ int main() {
           // Build properly escaped command
           std::string cmd;
           
-          // Escape the command name if it contains spaces or special chars
+          // Properly escape the command name for shell execution
           if (name.find(' ') != std::string::npos || 
               name.find('"') != std::string::npos ||
-              name.find('\'') != std::string::npos) {
-            // Quote the command name
-            cmd = "'" + name + "'";
+              name.find('\'') != std::string::npos ||
+              name.find('\\') != std::string::npos) {
+            
+            // Use double quotes and escape special chars inside
+            cmd = "\"";
+            for (char c : name) {
+              if (c == '"' || c == '\\' || c == '$' || c == '`') {
+                cmd += '\\';
+              }
+              cmd += c;
+            }
+            cmd += "\"";
           } else {
             cmd = name;
           }
