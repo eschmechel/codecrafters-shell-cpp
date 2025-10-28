@@ -32,13 +32,14 @@ int main() {
       std::string buffer = input.substr(5);
       std::string output;
       bool inSingleQuote = false;
+      bool inDoubleQuote = false;
       bool collapsing = false;
       
       for (std::size_t i = 0; i < buffer.size(); ++i){
         char ch = buffer[i];
 
         //Handle Escape
-        if (ch == '\\' && i + 1 < buffer.size() && !inSingleQuote){
+        if (ch == '\\' && i + 1 < buffer.size() && !inSingleQuote && !inDoubleQuote){
           output.push_back(buffer[++i]);
           collapsing = false;
           continue;
@@ -50,9 +51,15 @@ int main() {
           collapsing = false;
           continue; // Skip the quote character itself
         }
-        
+        if (ch == '\"'){
+          if (i != 0 && buffer[i-1] == '\"')
+            output.push_back(' ');
+          inDoubleQuote = !inDoubleQuote;
+          collapsing = false;
+          continue;
+        }
         //Handle spaces outside quotes (collapse consecutive spaces)
-        if (!inSingleQuote && std::isspace(static_cast<unsigned char>(ch))){
+        if (!inSingleQuote && !inDoubleQuote&& std::isspace(static_cast<unsigned char>(ch))){
           if (!collapsing){
             output.push_back(' ');
             collapsing = true;
