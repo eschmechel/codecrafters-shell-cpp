@@ -68,10 +68,12 @@ int main() {
       std::sregex_token_iterator it(PATH.begin(),PATH.end(), del, -1);
       std::sregex_token_iterator end;
 
-
-      const std::string name = handleQuotes(
-        input.substr(0,input.find_first_of(' ')),false
-      );
+      // Get command name
+      size_t spacePos = input.find_first_of(' ');
+      std::string cmdPart = (spacePos != std::string::npos) 
+                            ? input.substr(0, spacePos) 
+                            : input;
+      const std::string name = handleQuotes(cmdPart, false);
       
       bool found = false;
 
@@ -108,7 +110,8 @@ int main() {
         
         if (found){//command is executable
 
-          const std::string cmd = handleQuotes(input,false);
+          // Process the entire command line, removing quotes
+          const std::string cmd = handleQuotes(input, false);
 
           #ifdef _WIN32 //Windows execute
           FILE *pipe = _popen(cmd.c_str(), "r");
@@ -138,7 +141,7 @@ int main() {
           #endif
 
         }else{//Command either not found or is not executable
-          std::cout << input << ": command not found" << std::endl;
+          std::cout << name << ": command not found" << std::endl;
         }
     }
   }
