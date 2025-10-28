@@ -68,11 +68,29 @@ int main() {
       std::sregex_token_iterator it(PATH.begin(),PATH.end(), del, -1);
       std::sregex_token_iterator end;
 
-      // Get command name - preserve spaces in quoted names
-      size_t spacePos = input.find_first_of(' ');
-      std::string cmdPart = (spacePos != std::string::npos) 
-                            ? input.substr(0, spacePos) 
-                            : input;
+      // Extract command name respecting quotes
+      size_t cmdEnd = 0;
+      bool inQuote = false;
+      char quoteChar = '\0';
+      
+      for (size_t i = 0; i < input.size(); ++i) {
+        char ch = input[i];
+        
+        if (!inQuote && (ch == '\'' || ch == '\"')) {
+          inQuote = true;
+          quoteChar = ch;
+        } else if (inQuote && ch == quoteChar) {
+          inQuote = false;
+          quoteChar = '\0';
+        } else if (!inQuote && ch == ' ') {
+          cmdEnd = i;
+          break;
+        }
+      }
+      
+      if (cmdEnd == 0) cmdEnd = input.size();
+      
+      std::string cmdPart = input.substr(0, cmdEnd);
       const std::string name = handleQuotes(cmdPart, false, false); // Don't collapse spaces
       
       bool found = false;
