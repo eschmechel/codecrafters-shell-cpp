@@ -4,6 +4,9 @@
 #include <bits/stdc++.h>
 #include <regex>
 #include <unistd.h>
+#include <cstdio>
+
+bool search(std::string PATH, std::string file);
 
 int main() {
 
@@ -90,8 +93,97 @@ int main() {
         }
       }
     }
-    else{//Command not Found
-      std::cout << input << ": command not found" << std::endl;
+    
+    else{//Not builtin Command
+      
+      //Get PATH's
+      std::string PATH;
+      if (const char* p = std::getenv("PATH")){
+        PATH = p;
+      }else{
+        PATH.clear();
+      }
+
+      //Handle different OS delimiters
+      #ifdef _WIN32
+        std::regex del(";");
+      #else
+        std::regex del(":");
+      #endif
+
+      std::sregex_token_iterator it(PATH.begin(),PATH.end(), del, -1);
+      std::sregex_token_iterator end;
+
+
+      const std::string name = input.substr(0,input.find_first_of(' '));
+      bool found = false;
+
+        for (; it != end && !found; ++it){
+          const std::string dir = it->str();
+          if (dir.empty()) continue;
+
+          std::filesystem::path cand = std::filesystem::path(dir) / name;
+
+          #ifdef _WIN32//Windows system executable Search
+
+          const std::vector<std::string> exts = { ".exe", ".bat", ".cmd", ".com"};
+          if (std::filesystem::exists(cand) && cand.has_extension()){
+            found = true;
+            break;
+          }
+          for (const auto &e : exts){
+            std::filesystem::path cand2 = cand;
+            cand2 += e;
+            if (std::filesystem::exists(cand2)) {
+              found = true;
+              break;
+            }
+          }
+          
+          #else//POSIX system executable Search
+            if (std::filesystem::is_regular_file(cand) &&
+          access(cand.string().c_str(), X_OK) == 0){
+            found = true;
+            break;
+          }
+          #endif
+        }
+        
+        if (found){//command is executable
+
+          #ifdef _WIN32 //Windows execute
+          const std::string cmd = input;
+          FILE *pipe = _popen(cmd.c_str(), "r");
+          if (!pipe){
+            std::perror("_popen");
+          } else{
+            char buf[256];
+            while (fgets(buf,sizeof(buf), pipe) != nullptr){
+              std::cout << buf;
+            }
+            _pclose(pipe);
+          }
+          
+
+          #else //POSIX execut
+          const std::string cmd = input;
+          FILE *pipe = popen(cmd.c_str(), "r");
+          if (!pipe){
+            std::perror("popen");
+          } else {
+            char buf[256];
+            while (fgets(buf,sizeof(buf), pipe) != nullptr){
+              std::cout << buf;
+            }
+            pclose(pipe);
+          }
+
+          #endif
+
+        }else{//Command either not found or is not executable
+          continue;
+        }
     }
   }
+  return 0;
 }
