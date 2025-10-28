@@ -1,4 +1,4 @@
-#C++ BYO Shell Challenge
+# C++ BYO Shell Challenge
 
 [![progress-banner](https://backend.codecrafters.io/progress/shell/c9e488b6-f62b-4fce-9113-f62bc8f3bdd7)](https://app.codecrafters.io/users/codecrafters-bot?r=2qF)
 

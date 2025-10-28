@@ -5,6 +5,7 @@
 #include <regex>
 #include <unistd.h>
 #include <cstdio>
+#include <cctype>
 
 int main() {
 
@@ -26,9 +27,44 @@ int main() {
     if (input.starts_with("exit")){//Exit Command
       return 0;
     }
+
     else if (input.starts_with("echo")){//Echo Command
-      std::cout << input.substr(5) << std::endl;
+      std::string buffer = input.substr(5);
+      std::string output;
+      bool inSingleQuote = false;
+      bool collapsing = false;
+      for (std::size_t i = 0; i < buffer.size(); ++i){
+        char ch = buffer[i];
+
+        //Handle Escape
+        if (ch == '\\' && i + 1 < buffer.size() && !inSingleQuote){
+          output.push_back(buffer[++i]);
+          continue;
+        }
+
+        //Handle single quote
+        if (ch == '\''){
+          inSingleQuote = !inSingleQuote;
+          collapsing = false;
+          continue; // Skip the quote character itself
+        }
+        
+        //Handle spaces inside single quotes 
+        if (inSingleQuote && std::isspace(static_cast<unsigned char>(ch))){
+          if (!collapsing){//collapse spaces
+            output.push_back(' ');
+            collapsing = true;
+          }
+          continue;
+        }
+        
+        //Handle normal Characters
+        output.push_back(ch);
+        collapsing = false;
+      }
+      std::cout << output << std::endl;
     }
+
     else if (input.starts_with("type")){//Type Command
 
       if  (commands.contains(input.substr(5))){//Builtin Shell command
