@@ -128,8 +128,25 @@ int main() {
         
         if (found){//command is executable
 
-          // Process the entire command line, removing quotes but preserving spaces
-          const std::string cmd = handleQuotes(input, false, false);
+          // Build properly escaped command
+          std::string cmd;
+          
+          // Escape the command name if it contains spaces or special chars
+          if (name.find(' ') != std::string::npos || 
+              name.find('"') != std::string::npos ||
+              name.find('\'') != std::string::npos) {
+            // Quote the command name
+            cmd = "'" + name + "'";
+          } else {
+            cmd = name;
+          }
+          
+          // Add arguments (already processed, quotes removed)
+          if (cmdEnd < input.size()) {
+            std::string args = input.substr(cmdEnd);
+            std::string processedArgs = handleQuotes(args, false, false);
+            cmd += processedArgs;
+          }
 
           #ifdef _WIN32 //Windows execute
           FILE *pipe = _popen(cmd.c_str(), "r");
