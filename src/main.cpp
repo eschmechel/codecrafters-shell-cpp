@@ -181,7 +181,7 @@ int main() {
           #endif
 
         }else{//Command either not found or is not executable
-          continue;
+          std::cout << input << ": command not found" << std::endl;
         }
     }
   }
