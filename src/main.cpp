@@ -15,7 +15,7 @@ void pwdCommand(const std::string & input);
 
 void cdCommand(const std::string & input);
 
-std::string handleQuotes(const std::string & input, bool BBuffer);
+std::string handleQuotes(const std::string & input, bool BBuffer, bool collapseSpaces = true);
 
 
 int main() {
@@ -148,7 +148,7 @@ int main() {
   return 0;
 }
 
-std::string handleQuotes(const std::string & input, bool BBuffer){
+std::string handleQuotes(const std::string & input, bool BBuffer, bool collapseSpaces){
   std::string buffer = (BBuffer ? input.substr(5) : input);
   std::string output;
   bool inSingleQuote = false;
@@ -176,8 +176,8 @@ std::string handleQuotes(const std::string & input, bool BBuffer){
       collapsing = false;
       continue;
     }
-    //Handle spaces outside quotes (collapse consecutive spaces)
-    if (!inSingleQuote && !inDoubleQuote&& std::isspace(static_cast<unsigned char>(ch))){
+    //Handle spaces outside quotes (collapse consecutive spaces only if enabled)
+    if (collapseSpaces && !inSingleQuote && !inDoubleQuote && std::isspace(static_cast<unsigned char>(ch))){
       if (!collapsing){
         output.push_back(' ');
         collapsing = true;
@@ -193,7 +193,7 @@ std::string handleQuotes(const std::string & input, bool BBuffer){
 }
 
 void echoCommand(const std::string & input){
-      std::string output = handleQuotes(input, true);
+      std::string output = handleQuotes(input, true, true); // Enable space collapsing for echo
       std::cout << output << std::endl;
 }
 
