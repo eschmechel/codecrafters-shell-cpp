@@ -33,12 +33,14 @@ int main() {
       std::string output;
       bool inSingleQuote = false;
       bool collapsing = false;
+      
       for (std::size_t i = 0; i < buffer.size(); ++i){
         char ch = buffer[i];
 
         //Handle Escape
         if (ch == '\\' && i + 1 < buffer.size() && !inSingleQuote){
           output.push_back(buffer[++i]);
+          collapsing = false;
           continue;
         }
 
@@ -49,16 +51,16 @@ int main() {
           continue; // Skip the quote character itself
         }
         
-        //Handle spaces inside single quotes 
-        if (inSingleQuote && std::isspace(static_cast<unsigned char>(ch))){
-          if (!collapsing){//collapse spaces
+        //Handle spaces outside quotes (collapse consecutive spaces)
+        if (!inSingleQuote && std::isspace(static_cast<unsigned char>(ch))){
+          if (!collapsing){
             output.push_back(' ');
             collapsing = true;
           }
           continue;
         }
         
-        //Handle normal Characters
+        //Handle normal Characters (including spaces inside quotes)
         output.push_back(ch);
         collapsing = false;
       }
