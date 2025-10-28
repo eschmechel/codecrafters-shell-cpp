@@ -46,7 +46,7 @@ int main() {
         }
 
         //Handle single quote
-        if (ch == '\''){
+        if (ch == '\'' && !inDoubleQuote){
           inSingleQuote = !inSingleQuote;
           collapsing = false;
           continue; // Skip the quote character itself
