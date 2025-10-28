@@ -51,7 +51,7 @@ int main() {
           collapsing = false;
           continue; // Skip the quote character itself
         }
-        if (ch == '\"'){
+        if (ch == '\"' && !inSingleQuote){
           inDoubleQuote = !inDoubleQuote;
           collapsing = false;
           continue;
