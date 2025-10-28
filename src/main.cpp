@@ -165,7 +165,7 @@ int main() {
           }
           
 
-          #else //POSIX execut
+          #else //POSIX execute
           const std::string cmd = input;
           FILE *pipe = popen(cmd.c_str(), "r");
           if (!pipe){
