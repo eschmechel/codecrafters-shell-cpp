@@ -103,6 +103,9 @@ int main() {
     else if (input.starts_with("cd")){//Change Directory Command
       std::string newPath = input.substr(3);
       
+      if (newPath == "~"){
+        chdir(std::getenv("HOME"));
+      }
       //Validate Path
       if (std::filesystem::exists(std::filesystem::path(newPath))){
         chdir(newPath.c_str());
