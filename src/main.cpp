@@ -1,326 +1,312 @@
 #include <iostream>
 #include <string>
-#include <unordered_set>
-#include <bits/stdc++.h>
-#include <regex>
+#include <sstream>
+#include <vector>
 #include <unistd.h>
-#include <cstdio>
-#include <cctype>
+#include <charconv>
 
-void echoCommand(const std::string & input);
+const char *pathEnv = std::getenv("PATH");
 
-void typeCommand(const std::string & input);
+void REPL();
 
-void pwdCommand(const std::string & input);
+//Helper Functions
 
-void cdCommand(const std::string & input);
+bool properExit(const std::string & command, std::vector<std::string> args);
 
-std::string handleQuotes(const std::string & input, bool BBuffer, bool collapseSpaces = true);
+bool specialChar(char c);
+
+bool isBuiltin(const std::string & command);
+
+bool fileExists(const std::string &path);
+
+std::string existsInPath(const std::string &command);
+
+std::string escapeShellArg(const std::string &arg);
+
+std::vector<std::string> parseTokens(const std::string &);
+
+std::string existsInPath(const std::string &command);
+
+
+//Builtin Helpers
+void pwd(const std::vector<std::string> &vargs);
+
+void cd(const std::vector<std::string> &vargs);
+
+void type(const std::vector<std::string> &vargs);
 
 
 int main() {
+  std::cout << std::unitbuf;
+  std::cerr << std::unitbuf;
 
-  while(true){
-    // Flush after every std::cout / std:cerr
-    std::cout << std::unitbuf;
-    std::cerr << std::unitbuf;
-
-    // TODO: Uncomment the code below to pass the first stage
-    std::cout << "$ ";
-
-    std::string input;
-    std::getline(std::cin,input);
-
-
-
-    if (input.starts_with("exit"))
-      return 0;
-
-    else if (input.starts_with("echo"))
-      echoCommand(input);
-
-    else if (input.starts_with("type"))
-      typeCommand(input);
-    
-    else if (input == "pwd")
-      pwdCommand(input);
-
-    else if (input.starts_with("cd"))
-      cdCommand(input);
-
-    else{//Not builtin Command
-      
-      //Get PATH's
-      std::string PATH;
-      if (const char* p = std::getenv("PATH")){
-        PATH = p;
-      }else{
-        PATH.clear();
-      }
-
-      //Handle different OS delimiters
-      #ifdef _WIN32
-        std::regex del(";");
-      #else
-        std::regex del(":");
-      #endif
-
-      std::sregex_token_iterator it(PATH.begin(),PATH.end(), del, -1);
-      std::sregex_token_iterator end;
-
-      // Extract command name respecting quotes
-      size_t cmdEnd = 0;
-      bool inQuote = false;
-      char quoteChar = '\0';
-      
-      for (size_t i = 0; i < input.size(); ++i) {
-        char ch = input[i];
-        
-        if (!inQuote && (ch == '\'' || ch == '\"')) {
-          inQuote = true;
-          quoteChar = ch;
-        } else if (inQuote && ch == quoteChar) {
-          inQuote = false;
-          quoteChar = '\0';
-        } else if (!inQuote && ch == ' ') {
-          cmdEnd = i;
-          break;
-        }
-      }
-      
-      if (cmdEnd == 0) cmdEnd = input.size();
-      
-      std::string cmdPart = input.substr(0, cmdEnd);
-      const std::string name = handleQuotes(cmdPart, false, false); // Don't collapse spaces
-      
-      bool found = false;
-
-        for (; it != end && !found; ++it){
-          const std::string dir = it->str();
-          if (dir.empty()) continue;
-
-          std::filesystem::path cand = std::filesystem::path(dir) / name;
-
-          #ifdef _WIN32//Windows system executable Search
-
-          const std::vector<std::string> exts = { ".exe", ".bat", ".cmd", ".com"};
-          if (std::filesystem::exists(cand) && cand.has_extension()){
-            found = true;
-            break;
-          }
-          for (const auto &e : exts){
-            std::filesystem::path cand2 = cand;
-            cand2 += e;
-            if (std::filesystem::exists(cand2)) {
-              found = true;
-              break;
-            }
-          }
-          
-          #else//POSIX system executable Search
-            if (std::filesystem::is_regular_file(cand) &&
-          access(cand.string().c_str(), X_OK) == 0){
-            found = true;
-            break;
-          }
-          #endif
-        }
-        
-        if (found){//command is executable
-
-          // Build properly escaped command
-          std::string cmd;
-          
-          // Properly escape the command name for shell execution
-          if (name.find(' ') != std::string::npos || 
-              name.find('"') != std::string::npos ||
-              name.find('\'') != std::string::npos ||
-              name.find('\\') != std::string::npos) {
-            
-            // Use double quotes and escape special chars inside
-            cmd = "\"";
-            for (char c : name) {
-              if (c == '"' || c == '\\' || c == '$' || c == '`') {
-                cmd += '\\';
-              }
-              cmd += c;
-            }
-            cmd += "\"";
-          } else {
-            cmd = name;
-          }
-          
-          // Add arguments (already processed, quotes removed)
-          if (cmdEnd < input.size()) {
-            std::string args = input.substr(cmdEnd);
-            std::string processedArgs = handleQuotes(args, false, false);
-            cmd += processedArgs;
-          }
-
-          #ifdef _WIN32 //Windows execute
-          FILE *pipe = _popen(cmd.c_str(), "r");
-          if (!pipe){
-            std::perror("_popen");
-          } else{
-            char buf[256];
-            while (fgets(buf,sizeof(buf), pipe) != nullptr){
-              std::cout << buf;
-            }
-            _pclose(pipe);
-          }
-          
-
-          #else //POSIX execute
-          FILE *pipe = popen(cmd.c_str(), "r");
-          if (!pipe){
-            std::perror("popen");
-          } else {
-            char buf[256];
-            while (fgets(buf,sizeof(buf), pipe) != nullptr){
-              std::cout << buf;
-            }
-            pclose(pipe);
-          }
-
-          #endif
-
-        }else{//Command either not found or is not executable
-          std::cout << name << ": command not found" << std::endl;
-        }
-    }
-  }
+  REPL();
   return 0;
 }
 
-std::string handleQuotes(const std::string & input, bool BBuffer, bool collapseSpaces){
-  std::string buffer = (BBuffer ? input.substr(5) : input);
-  std::string output;
-  bool inSingleQuote = false;
-  bool inDoubleQuote = false;
-  bool collapsing = false;
+void REPL(){
+  std::string input;
+  std::cout << "$ ";
+  getline(std::cin, input);
+
+  std::vector<std::string> tokenVec = parseTokens(input);
+
+  if (tokenVec.empty()){//space pressed
+    REPL();
+    return;
+  }
   
-  for (std::size_t i = 0; i < buffer.size(); ++i){
-    char ch = buffer[i];
+  std::string command = tokenVec[0];
+  std::vector<std::string> vargs;
+  for (size_t i = 1; i < tokenVec.size(); i++)
+    vargs.push_back(tokenVec[i]);
 
-    //Handle Escape
-    if (ch == '\\' && i + 1 < buffer.size() && !inSingleQuote){
-      output.push_back(buffer[++i]);
-      collapsing = false;
-      continue;
-    }
+  if (properExit(command,vargs)){}
+    //wont reach but 
 
-    //Handle single quote
-    if (ch == '\'' && !inDoubleQuote){
-      inSingleQuote = !inSingleQuote;
-      collapsing = false;
-      continue; // Skip the quote character itself
+  else if (command == "echo"){
+    for (std::string arg: vargs){
+      std::cout << arg << " ";
     }
-    if (ch == '\"' && !inSingleQuote){
-      inDoubleQuote = !inDoubleQuote;
-      collapsing = false;
-      continue;
-    }
-    //Handle spaces outside quotes (collapse consecutive spaces only if enabled)
-    if (collapseSpaces && !inSingleQuote && !inDoubleQuote && std::isspace(static_cast<unsigned char>(ch))){
-      if (!collapsing){
-        output.push_back(' ');
-        collapsing = true;
+    std::cout << std::endl;
+  }
+
+  else if (command == "pwd"){
+    pwd(vargs);
+  }
+
+  else if (command == "cd"){
+    cd(vargs);
+  }
+
+  else if (command == "type"){
+    type(vargs);
+  }
+
+  else{
+    std::string foundPath = existsInPath(command);
+    if (!foundPath.empty()){
+      std::string fullCommand = escapeShellArg(command);
+      for (const std::string &arg : vargs){
+        fullCommand += " " + escapeShellArg(arg);
       }
-      continue;
+      system(fullCommand.c_str());
     }
-    
-    //Handle normal Characters (including spaces inside quotes)
-    output.push_back(ch);
-    collapsing = false;
+    else{
+      std::cout << command << ": command not found" << std::endl;
+    }
+  }
+  REPL();
+
+//end of REPL
+}
+
+void pwd(const std::vector<std::string> &vargs){
+  const size_t size = 256;
+  char buffer[size];
+  if (getcwd(buffer, size) != NULL && vargs.size() == 0){
+    std::cout << buffer << std::endl;
+  } else if (vargs.size() >= 1){
+    std::cout << "pwd: expected 0 arguments; got " << vargs.size() << std::endl;
+  }else{
+    std::cerr << "Error getting current working directory" << std::endl;
+  }
+}
+
+void cd(const std::vector<std::string> &vargs){
+  if (vargs.size() == 1)
+    {
+      std::string path = vargs[0];
+      if (path == "~")
+      {
+        const char *home = std::getenv("HOME");
+        if (home != nullptr)
+        {
+          path = home;
+        }
+        else
+        {
+          std::cout << "cd: HOME environment variable not set" << std::endl;
+          REPL();
+          return;
+        }
+      }
+      // Try to change directory
+      if (chdir(path.c_str()) == 0)
+      {
+      }
+      else
+      {
+        std::cout << "cd: " << vargs[0] << ": No such file or directory" << std::endl;
+      }
+    }
+    else if (vargs.size() == 0)
+    {
+      const char *home = std::getenv("HOME"); // default home
+      if (home != nullptr)
+      {
+        chdir(home);
+      }
+    }
+    else
+    {
+      std::cout << "cd: too many arguments" << std::endl;
+    }
+}
+
+void type(const std::vector<std::string> &vargs){
+  if (vargs.size() > 0){
+    std::string wantedCommand = vargs[0];
+
+    if (isBuiltin(wantedCommand)){
+      std::cout << wantedCommand << " is a shell builtin" << std::endl;
+    }
+    else{//check path
+
+      std::string foundPath = existsInPath(wantedCommand);
+
+      if (!foundPath.empty()){//Path exec
+        std::cout << wantedCommand << " is " << foundPath << std::endl;
+      }
+      else{
+        std::cout << wantedCommand << ": not found" << std::endl;
+      }
+    }
+
+  }
+}
+
+
+std::vector<std::string> splitPaths(const std::string &path){//split PathEnv using OS delimiters
+
+  std::vector<std::string> output;
+  std::stringstream ss(path);
+  std::string dir;
+
+  #ifdef _WIN32
+    char delim = ';';
+  #else
+    char delim = ':';
+  #endif
+  while (std::getline(ss, dir, delim)){
+    output.push_back(dir);
   }
   return output;
 }
+std::vector<std::string> parseTokens(const std::string &input){
 
-void echoCommand(const std::string & input){
-      std::string output = handleQuotes(input, true, true); // Enable space collapsing for echo
-      std::cout << output << std::endl;
-}
+  std::vector<std::string> outputTokens;
+  std::string tokenBuffer = "";
 
-void typeCommand(const std::string & input){
-  std::unordered_set<std::string> commands = {"echo","type","exit", "pwd"};
+  bool insideSingleQuotes = false;
+  bool insideDoubleQuotes = false;
+  bool escaped = false;
 
-  if  (commands.contains(input.substr(5))){//Builtin Shell command
-    std::cout << input.substr(5) << " is a shell builtin" << std::endl;
-
-  }else{
-    //Get PATH's
-    std::string PATH;
-    if (const char* p = std::getenv("PATH")){
-      PATH = p;
-    }else{
-      PATH.clear();
+  for(size_t i = 0; i < input.length(); i++){
+    char c = input[i];
+    if (escaped){//previous char backslash
+      tokenBuffer += c;
+      escaped = false;
     }
+    else if (c == '\\'){
 
-    #ifdef _WIN32
-      std::regex del(";");
-    #else
-      std::regex del(":");
-    #endif
-
-    std::sregex_token_iterator it(PATH.begin(),PATH.end(), del, -1);
-    std::sregex_token_iterator end;
-    const std::string name = input.substr(5);
-    bool found = false;
-
-    for (; it != end && !found; ++it){
-      const std::string dir = it->str();
-      if (dir.empty()) continue;
-
-      std::filesystem::path cand = std::filesystem::path(dir) / name;
-
-      #ifdef _WIN32//Windows system
-
-      const std::vector<std::string> exts = { ".exe", ".bat", ".cmd", ".com"};
-      if (std::filesystem::exists(cand) && cand.has_extension()){
-        std::cout << name << " is " << cand.string() << std::endl;
-        found = true;
-        break;
+      if (insideSingleQuotes){//inside singleQuotes backslash is literal
+        tokenBuffer += c;
       }
-      for (const auto &e : exts){
-        std::filesystem::path cand2 = cand;
-        cand2 += e;
-        if (std::filesystem::exists(cand2)) {
-          std::cout << name << "is " << cand2.string() << std::endl;
-          found = true;
-          break;
+      else if (insideDoubleQuotes){
+        if (i+1 < input.length()){
+          char next_char = input[i+1];
+
+          //Special Character
+          if (specialChar(next_char)){
+            escaped = true;
+          }
+          else{//Normal Char
+            tokenBuffer += c;
+          }
+        }
+        else{//Backlash at end is literal
+          tokenBuffer += c;
         }
       }
-      #else//POSIX system
-        if (std::filesystem::is_regular_file(cand) &&
-      access(cand.string().c_str(), X_OK) == 0){
-        std::cout << name << " is " << cand.string() << std::endl;
-        found = true;
-        break;
+      else{//outside quotes, backlash escapes
+        escaped = true;
       }
-      #endif
     }
-    if (!found){//Command not found in path
-        std::cout << name << ": not found" << std::endl;
+     else if (c == '\'' && !insideDoubleQuotes && !escaped)
+    {
+      insideSingleQuotes = !insideSingleQuotes;
+    }
+    else if (c == '"' && !insideSingleQuotes && !escaped)
+    {
+      insideDoubleQuotes = !insideDoubleQuotes;
+    }
+    else if (c == ' ' && !insideSingleQuotes && !insideDoubleQuotes)
+    {
+      if (!tokenBuffer.empty())
+      {
+        outputTokens.push_back(tokenBuffer);
+        tokenBuffer = "";
+      }
+    }
+    else
+    {
+      tokenBuffer += c;
     }
   }
+  if (!tokenBuffer.empty())
+  {
+    outputTokens.push_back(tokenBuffer);
+  }
+  return outputTokens;
 }
 
-void pwdCommand(const std::string & input){
-  char cwd[FILENAME_MAX];
-  getcwd(cwd, sizeof(cwd));
-  std::cout << std::string(cwd) << std::endl;
+bool specialChar(char c){
+  return (c == '\\' || c == '$' || c == '"' || c == '\n');
 }
 
-void cdCommand(const std::string & input){
-  std::string newPath = input.substr(3);
-      
-      if (newPath == "~"){
-        chdir(std::getenv("HOME"));
-      }
-      //Validate Path
-      else if (std::filesystem::exists(std::filesystem::path(newPath))){
-        chdir(newPath.c_str());
-      }else {//Invalid Path
-        std::cout << "cd: " << newPath << ": No such file or directory" << std::endl;
-      }
+bool properExit(const std::string & command, std::vector<std::string> args){
+    if (command != "exit") return false;
+
+    int code = 0;
+    std::from_chars_result res = std::from_chars(args[0].data(), args[0].data() + args[0].size(), code);
+    if (res.ec != std::errc() || res.ptr != args[0].data() + args[0].size()) {
+        std::cout << "exit: numeric argument required" << std::endl;
+        return false;
+    }
+    // terminate process with provided status
+    std::exit(code);
+    return true; // unreachable, but keeps the signature consistent
+
 }
+
+bool isBuiltin(const std::string & command){
+	return command == "echo" || command == "pwd" || command == "cd" || command == "exit" || command == "type";
+}
+
+bool fileExists(const std::string &path){
+  return access(path.c_str(),F_OK) == 0;
+}
+
+std::string existsInPath(const std::string &command){
+
+  std::vector<std::string> dirs = splitPaths(pathEnv);
+  for (const std::string &dir : dirs){
+    std::string fullPath = dir + "/" + command;
+    if (fileExists(fullPath)){
+      return fullPath;
+    }
+  }
+  return "";
+}
+
+std::string escapeShellArg(const std::string &arg){
+  if (arg.find_first_of(" \t\n'\"\\") == std::string::npos){
+    return arg;
+  }
+  if (arg.find('\'') != std::string::npos){
+    return "\"" + arg + "\"";
+  }
+  return "'" + arg + "'";
+}
+//end of file
