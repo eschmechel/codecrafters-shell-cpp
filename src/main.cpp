@@ -4,6 +4,11 @@
 #include <vector>
 #include <unistd.h>
 #include <charconv>
+#include <fstream>
+#include <memory>
+#include <array>
+#include <cstdio>
+#include <unistd.h>
 
 void REPL();
 
@@ -32,6 +37,8 @@ void pwd(const std::vector<std::string> &vargs);
 void cd(const std::vector<std::string> &vargs);
 
 void type(const std::vector<std::string> &vargs);
+
+void unknownCommand(std::string &command, std::vector<std::string> &vargs);
 
 
 int main() {
@@ -63,10 +70,23 @@ void REPL(){
     //wont reach but 
 
   else if (command == "echo"){
-    for (std::string arg: vargs){
-      std::cout << arg << " ";
+    std::string filePath;
+    if (checkRedirect(vargs,filePath)){//Redirection
+      std::ofstream fileOutput(filePath,std::ios::out);
+      if (fileOutput.is_open()){//verify file is open
+        for (std::string arg: vargs){
+        fileOutput << arg << " ";
+        }
+        fileOutput << std::endl;
+        fileOutput.close();
+      }
+    }else{//Normal execution
+      for (std::string arg: vargs){
+        std::cout << arg << " ";
+      }
+      std::cout << std::endl;
     }
-    std::cout << std::endl;
+    
   }
 
   else if (command == "pwd"){
@@ -82,6 +102,21 @@ void REPL(){
   }
 
   else{
+    unknownCommand(command,vargs);
+  }
+  REPL();
+
+//end of REPL
+}
+void unknownCommand(std::string &command, std::vector<std::string> &vargs){
+  std::string filePath;
+  if (checkRedirect(vargs,filePath)){//If redirection
+    if(fileRedirect(command,filePath))
+      return;
+    else{
+      std::cout << command << ": command not found" << std::endl;
+    }
+  }else{//normal
     std::string foundPath = existsInPath(command);
     if (!foundPath.empty()){
       std::string fullCommand = escapeShellArg(command);
@@ -94,25 +129,42 @@ void REPL(){
       std::cout << command << ": command not found" << std::endl;
     }
   }
-  REPL();
-
-//end of REPL
 }
 
+
 void pwd(const std::vector<std::string> &vargs){
-  const size_t size = 256;
-  char buffer[size];
-  if (getcwd(buffer, size) != NULL && vargs.size() == 0){
-    std::cout << buffer << std::endl;
-  } else if (vargs.size() >= 1){
-    std::cout << "pwd: expected 0 arguments; got " << vargs.size() << std::endl;
-  }else{
-    std::cerr << "Error getting current working directory" << std::endl;
+  std::string filePath;
+  if (checkRedirect(vargs,filePath)){//redirection
+    std::ofstream fileOutput(filePath,std::ios::out);
+    if (fileOutput.is_open()){//verify file is open
+      const size_t size = 256;
+      char buffer[size];
+      if (getcwd(buffer, size) != NULL && vargs.size() == 0){
+        fileOutput << buffer << std::endl;
+      } else if (vargs.size() >= 1){
+        fileOutput << "pwd: expected 0 arguments; got " << vargs.size() << std::endl;
+      }else{
+        fileOutput << "Error getting current working directory" << std::endl;
+      }
+      fileOutput.close()
+    }
+  }else{//normal execution
+    const size_t size = 256;
+    char buffer[size];
+    if (getcwd(buffer, size) != NULL && vargs.size() == 0){
+      std::cout << buffer << std::endl;
+    } else if (vargs.size() >= 1){
+      std::cout << "pwd: expected 0 arguments; got " << vargs.size() << std::endl;
+    }else{
+      std::cerr << "Error getting current working directory" << std::endl;
+    }
   }
+
+  
 }
 
 void cd(const std::vector<std::string> &vargs){
-  if (vargs.size() == 1)
+    if (vargs.size() == 1)
     {
       std::string path = vargs[0];
       if (path == "~")
@@ -153,7 +205,30 @@ void cd(const std::vector<std::string> &vargs){
 }
 
 void type(const std::vector<std::string> &vargs){
-  if (vargs.size() > 0){
+  std::string filePath;
+
+  if (checkRedirect(vargs,filePath)){//If redirection
+    if (vargs.size() > 0){
+    std::string wantedCommand = vargs[0];
+
+    if (isBuiltin(wantedCommand)){
+      fileOutput << wantedCommand << " is a shell builtin" << std::endl;
+    }
+    else{//check path
+
+      std::string foundPath = existsInPath(wantedCommand);
+
+      if (!foundPath.empty()){//Path exec
+        fileOutput << wantedCommand << " is " << foundPath << std::endl;
+      }
+      else{
+        fileOutput << wantedCommand << ": not found" << std::endl;
+      }
+    }
+
+  }
+  }else{//Normal
+    if (vargs.size() > 0){
     std::string wantedCommand = vargs[0];
 
     if (isBuiltin(wantedCommand)){
@@ -172,6 +247,9 @@ void type(const std::vector<std::string> &vargs){
     }
 
   }
+  }
+
+
 }
 
 
@@ -310,4 +388,55 @@ std::string escapeShellArg(const std::string &arg){
   }
   return "'" + arg + "'";
 }
+
+bool fileRedirect(const std::string &command, const std::string &filePath){
+  std::string foundPath = existsInPath(command);
+  if (foundPath.empty()){
+    return false;
+  }
+  std::string fullCommand = escapeShellArg(command) + filePath;
+  
+  //open command
+  std::ofstream fileOutput(filePath,std::ios::out);
+  if (!fileOutput.is_open()){//verify file is open
+    return false;
+  }
+  //execute command
+  #ifdef _WIN32
+    FILE *pipe = _popen(fullCommand.c_str(), "r");
+  #else
+    FILE *pipe = popen(fullCommand.c_str(),"r");
+  #endif
+  if (!pipe)
+    return false;
+  
+    std::array<char, 128> buffer;
+    while (fgets(buffer.data(), static_cast<int>(buffer.size()), pipe) != nullptr) {
+        fileOutput << buffer.data();//redirect
+    }
+
+    //close pipe
+    #ifdef _WIN32
+      int rc = _pclose(pipe);
+    #else
+      int rc = pclose(pipe);
+    #endif
+
+  return rc != -1;
+}
+
+bool checkRedirect(const std::vector<std::string> &vargs, std::string &filePath){
+  bool redirect = false;
+  if (filePath.empty())
+    filePath = "";
+  for (int i = 0; i < vargs.size(); i++){
+    std::string arg = vargs[i];
+    if (arg == ">" || arg == "1>"){
+      return true;
+    }
+    filePath += " " + escapeShellArg(arg);
+  }
+  return false;
+}
+
 //end of file
