@@ -5,8 +5,6 @@
 #include <unistd.h>
 #include <charconv>
 
-const char *pathEnv = std::getenv("PATH");
-
 void REPL();
 
 //Helper Functions
@@ -285,12 +283,15 @@ bool isBuiltin(const std::string & command){
 }
 
 bool fileExists(const std::string &path){
-  return access(path.c_str(),F_OK) == 0;
+  return access(path.c_str(), X_OK) == 0;
 }
 
 std::string existsInPath(const std::string &command){
 
-  std::vector<std::string> dirs = splitPaths(pathEnv);
+  const char *pathEnv = std::getenv("PATH");
+  if (pathEnv == nullptr) return "";
+
+  std::vector<std::string> dirs = splitPaths(std::string(pathEnv));
   for (const std::string &dir : dirs){
     std::string fullPath = dir + "/" + command;
     if (fileExists(fullPath)){
