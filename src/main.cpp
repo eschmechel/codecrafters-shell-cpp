@@ -152,7 +152,7 @@ void pwd(const std::vector<std::string> &vargs){
       }else{
         fileOutput << "Error getting current working directory" << std::endl;
       }
-      fileOutput.close()
+      fileOutput.close();
     }
   }else{//normal execution
     const size_t size = 256;
