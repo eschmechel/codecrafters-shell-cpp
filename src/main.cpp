@@ -30,6 +30,12 @@ std::vector<std::string> parseTokens(const std::string &);
 
 std::string existsInPath(const std::string &command);
 
+bool fileRedirect(const std::string &command, const std::string &filePath);
+
+bool checkRedirect(const std::vector<std::string> &vargs, std::string &filePath);
+
+
+
 
 //Builtin Helpers
 void pwd(const std::vector<std::string> &vargs);
@@ -208,25 +214,30 @@ void type(const std::vector<std::string> &vargs){
   std::string filePath;
 
   if (checkRedirect(vargs,filePath)){//If redirection
-    if (vargs.size() > 0){
-    std::string wantedCommand = vargs[0];
 
-    if (isBuiltin(wantedCommand)){
-      fileOutput << wantedCommand << " is a shell builtin" << std::endl;
-    }
-    else{//check path
+    std::ofstream fileOutput(filePath,std::ios::out);
+    if (fileOutput.is_open()){//verify file is open
+      if (vargs.size() > 0){
+      std::string wantedCommand = vargs[0];
 
-      std::string foundPath = existsInPath(wantedCommand);
+        if (isBuiltin(wantedCommand)){
+          fileOutput << wantedCommand << " is a shell builtin" << std::endl;
+        }
+        else{//check path
 
-      if (!foundPath.empty()){//Path exec
-        fileOutput << wantedCommand << " is " << foundPath << std::endl;
+          std::string foundPath = existsInPath(wantedCommand);
+
+          if (!foundPath.empty()){//Path exec
+            fileOutput << wantedCommand << " is " << foundPath << std::endl;
+          }
+          else{
+            fileOutput << wantedCommand << ": not found" << std::endl;
+          }
+        }
       }
-      else{
-        fileOutput << wantedCommand << ": not found" << std::endl;
-      }
+      fileOutput.close();
     }
-
-  }
+    
   }else{//Normal
     if (vargs.size() > 0){
     std::string wantedCommand = vargs[0];
