@@ -3,6 +3,8 @@
 #include <sstream>
 #include <vector>
 #include <unistd.h>
+#include <sys/wait.h>
+#include <fcntl.h>
 #include <charconv>
 #include <fstream>
 #include <memory>
@@ -115,25 +117,59 @@ void REPL(){
 //end of REPL
 }
 void unknownCommand(std::string &command, std::vector<std::string> &vargs){
-  std::string filePath;
-  if (checkRedirect(vargs,filePath)){//If redirection
-    if(fileRedirect(command,filePath))
-      return;
-    else{
-      std::cout << command << ": command not found" << std::endl;
-    }
-  }else{//normal
-    std::string foundPath = existsInPath(command);
-    if (!foundPath.empty()){
-      std::string fullCommand = escapeShellArg(command);
-      for (const std::string &arg : vargs){
-        fullCommand += " " + escapeShellArg(arg);
+  // Build argv for execvp and detect output redirection
+  std::string outFile;
+  std::vector<std::string> execArgs;
+  for (size_t i = 0; i < vargs.size(); ++i) {
+    if (vargs[i] == ">" || vargs[i] == "1>") {
+      if (i + 1 < vargs.size()) {
+        outFile = vargs[i + 1];
+      } else {
+        std::cout << "syntax error: no file after redirect" << std::endl;
+        return;
       }
-      system(fullCommand.c_str());
+      break;
     }
-    else{
-      std::cout << command << ": command not found" << std::endl;
+    execArgs.push_back(vargs[i]);
+  }
+
+  // Prepare argv array
+  std::vector<char*> argv;
+  argv.push_back(const_cast<char*>(command.c_str()));
+  for (const auto &a : execArgs) {
+    argv.push_back(const_cast<char*>(a.c_str()));
+  }
+  argv.push_back(nullptr);
+
+  pid_t pid = fork();
+  if (pid == -1) {
+    perror("fork");
+    return;
+  }
+  if (pid == 0) {
+    // Child
+    if (!outFile.empty()) {
+      int fd = open(outFile.c_str(), O_CREAT | O_TRUNC | O_WRONLY, 0644);
+      if (fd < 0) {
+        perror("open");
+        _exit(1);
+      }
+      if (dup2(fd, STDOUT_FILENO) < 0) {
+        perror("dup2");
+        _exit(1);
+      }
+      close(fd);
     }
+
+    // execvp will search PATH for us
+    execvp(command.c_str(), argv.data());
+    // If execvp returns, print error and exit
+    std::cout << command << ": command not found" << std::endl;
+    _exit(127);
+  } else {
+    // Parent: wait for child
+    int status = 0;
+    waitpid(pid, &status, 0);
   }
 }
 
@@ -437,15 +473,17 @@ bool fileRedirect(const std::string &command, const std::string &filePath){
 }
 
 bool checkRedirect(const std::vector<std::string> &vargs, std::string &filePath){
-  bool redirect = false;
-  if (filePath.empty())
-    filePath = "";
-  for (int i = 0; i < vargs.size(); i++){
-    std::string arg = vargs[i];
-    if (arg == ">" || arg == "1>"){
-      return true;
+
+  for (size_t i = 0; i < vargs.size(); ++i) {
+    if (vargs[i] == ">" || vargs[i] == "1>") {//has redirection 
+      if (i + 1 < vargs.size()) {
+        filePath = vargs[i + 1];
+        return true;
+      } else {
+        // malformed, no target
+        return false;
+      }
     }
-    filePath += " " + escapeShellArg(arg);
   }
   return false;
 }
