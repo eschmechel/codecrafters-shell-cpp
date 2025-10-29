@@ -82,15 +82,18 @@ void REPL(){
     if (checkRedirect(vargs,filePath)){//Redirection
       std::ofstream fileOutput(filePath,std::ios::out);
       if (fileOutput.is_open()){//verify file is open
-        for (std::string arg: vargs){
-        fileOutput << arg << " ";
+        for (size_t i = 0; i < vargs.size(); ++i) {
+          if (vargs[i] == ">" || vargs[i] == "1>") break;
+          if (i != 0) fileOutput << " ";
+          fileOutput << vargs[i];
         }
         fileOutput << std::endl;
         fileOutput.close();
       }
     }else{//Normal execution
-      for (std::string arg: vargs){
-        std::cout << arg << " ";
+      for (size_t i = 0; i < vargs.size(); ++i) {
+        if (i != 0) std::cout << " ";
+        std::cout << vargs[i];
       }
       std::cout << std::endl;
     }
